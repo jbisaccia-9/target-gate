@@ -86,6 +86,12 @@ deterministic template locally, an Azure AI Foundry agent deployment when
 pointed at one; **ranking is never delegated to a model.**
 Deploy with `func azure functionapp publish <app>` and `requirements-azure.txt`.
 
+Set the Azure Function app setting `TARGETGATE_DRY_RUN=true` to rehearse the
+timer. It uses the committed fixture and scripted analyst, runs the normal
+ranking and gates, and skips snapshot writes and email. To try the same path
+locally, run `TARGETGATE_DRY_RUN=true python -m targetgate run nppes`.
+Remove the setting or set it to `false` to resume live timer runs.
+
 ## Data honesty
 
 The committed fixture is fully synthetic: names are obvious fakes, and every
