@@ -92,3 +92,35 @@ def test_hallucinated_npi_refused():
     rows = pull_fixture()
     brief, _ = run_agent(HallucinatingModel(), rows, previous_rows())
     assert grounding_gate(brief, rows, previous_rows()) == 1
+
+
+def test_timer_source_dry_run(monkeypatch, capsys):
+    from targetgate import agent, emailer, pipeline, pull
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("dry run called a live adapter")
+
+    monkeypatch.setenv("TARGETGATE_DRY_RUN", "true")
+    monkeypatch.setenv("FOUNDRY_ENDPOINT", "unused")
+    monkeypatch.setattr(pull, "pull_nppes", unexpected)
+    monkeypatch.setattr(pipeline, "get_container", unexpected)
+    monkeypatch.setattr(agent, "FoundryModel", unexpected)
+    monkeypatch.setattr(emailer, "deliver", unexpected)
+    assert run(source="nppes", today=TODAY) == 0
+    output = capsys.readouterr().out
+    assert "GATE: PASSED" in output
+    assert "BRIEF GATE: PASSED" in output
+    assert "DRY RUN: delivery skipped" in output
+
+    assert run(source="corrupted", today=TODAY) == 1
+    assert "GATE: FAILED" in capsys.readouterr().out
+
+
+def test_invalid_dry_run_setting_stops_before_pull(monkeypatch):
+    import pytest
+    from targetgate import pull
+
+    monkeypatch.setenv("TARGETGATE_DRY_RUN", "ture")
+    monkeypatch.setattr(pull, "pull_nppes", lambda *args: pytest.fail("live pull"))
+    with pytest.raises(ValueError, match="TARGETGATE_DRY_RUN"):
+        run(source="nppes")
